@@ -1,28 +1,61 @@
 import unittest
-from main import remove_punctuation, map_function, shuffle_function, reduce_function
+import time
+from main1 import SlidingWindowRateLimiter
+from main2 import ThrottlingRateLimiter
 
-class TestMapReduce(unittest.TestCase):
-    def test_remove_punctuation(self):
-        text = "Hello, World! This is a test."
-        expected = "Hello World This is a test"
-        self.assertEqual(remove_punctuation(text), expected)
+class TestSlidingWindowRateLimiter(unittest.TestCase):
+    def setUp(self):
+        self.limiter = SlidingWindowRateLimiter(window_size=10, max_requests=1)
+        self.user_id = "test_user"
 
-    def test_map_function(self):
-        words = ["hello", "world", "hello"]
-        expected = [("hello", 1), ("world", 1), ("hello", 1)]
-        self.assertEqual(map_function(words), expected)
+    def test_first_message_allowed(self):
+        self.assertTrue(self.limiter.can_send_message(self.user_id))
+        self.assertTrue(self.limiter.record_message(self.user_id))
 
-    def test_shuffle_function(self):
-        mapped_values = [("hello", 1), ("world", 1), ("hello", 1)]
-        shuffled = list(shuffle_function(mapped_values))
-        shuffled_dict = {k: v for k, v in shuffled}
-        self.assertEqual(shuffled_dict["hello"], [1, 1])
-        self.assertEqual(shuffled_dict["world"], [1])
+    def test_second_message_blocked_within_window(self):
+        self.limiter.record_message(self.user_id)
+        self.assertFalse(self.limiter.can_send_message(self.user_id))
+        self.assertFalse(self.limiter.record_message(self.user_id))
 
-    def test_reduce_function(self):
-        key_values = ("hello", [1, 1, 1])
-        expected = ("hello", 3)
-        self.assertEqual(reduce_function(key_values), expected)
+    def test_wait_time_calculation(self):
+        self.limiter.record_message(self.user_id)
+        wait_time = self.limiter.time_until_next_allowed(self.user_id)
+        self.assertGreater(wait_time, 0)
+        self.assertLessEqual(wait_time, 10.0)
+
+    def test_cleanup_window(self):
+        self.limiter.record_message(self.user_id)
+        self.assertIn(self.user_id, self.limiter.user_history)
+        
+        # Manually backdate the user history to test cleanup
+        self.limiter.user_history[self.user_id][0] = time.time() - 11.0
+        self.limiter._cleanup_window(self.user_id, time.time())
+        self.assertNotIn(self.user_id, self.limiter.user_history)
+
+class TestThrottlingRateLimiter(unittest.TestCase):
+    def setUp(self):
+        self.limiter = ThrottlingRateLimiter(min_interval=10.0)
+        self.user_id = "test_user_throttle"
+
+    def test_first_message_allowed(self):
+        self.assertTrue(self.limiter.can_send_message(self.user_id))
+        self.assertTrue(self.limiter.record_message(self.user_id))
+
+    def test_second_message_blocked_within_interval(self):
+        self.limiter.record_message(self.user_id)
+        self.assertFalse(self.limiter.can_send_message(self.user_id))
+        self.assertFalse(self.limiter.record_message(self.user_id))
+
+    def test_wait_time_calculation(self):
+        self.limiter.record_message(self.user_id)
+        wait_time = self.limiter.time_until_next_allowed(self.user_id)
+        self.assertGreater(wait_time, 0)
+        self.assertLessEqual(wait_time, 10.0)
+
+    def test_message_allowed_after_interval(self):
+        self.limiter.user_history[self.user_id] = time.time() - 11.0
+        self.assertTrue(self.limiter.can_send_message(self.user_id))
+        self.assertTrue(self.limiter.record_message(self.user_id))
 
 if __name__ == '__main__':
     unittest.main()
