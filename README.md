@@ -7,10 +7,15 @@ poetry install
 
 ## Запуск
 
-### Задача 1 — Аналіз частоти використання слів у тексті за допомогою парадигми MapReduce
+### Задача 1 — Реалізація Rate Limiter з використанням алгоритму Sliding Window
 
 ```bash
-python main.py
+python main1.py
+```
+### Задача 2 — Реалізація Rate Limiter з використанням алгоритму Throttling
+
+```bash
+python main2.py
 ```
 
 ### Запуск тестів
@@ -21,4 +26,11 @@ python test.py
 
 ## Результат
 
-![alt text](image.png)
+### Результати до завдання 1:
+
+![alt text](task1.png)
+
+
+### Результати до завдання 2:
+
+![alt text](task2.png)
